@@ -25,6 +25,34 @@ public class GeminiVisionService : IGeminiVisionService
         "image/gif"
     };
 
+    private const string StructuredOutputInstruction =
+        "Върни резултата като JSON масив от всички разпознати обекти на изображението. " +
+        "За всеки обект попълни: name (име на български), category (категория), " +
+        "confidence (увереност от 0 до 1) и description (кратко описание на български).";
+
+    private static readonly object DetectedObjectsSchema = new
+    {
+        type = "ARRAY",
+        items = new
+        {
+            type = "OBJECT",
+            properties = new
+            {
+                name = new { type = "STRING" },
+                category = new { type = "STRING" },
+                confidence = new { type = "NUMBER" },
+                description = new { type = "STRING" }
+            },
+            required = new[] { "name", "category", "confidence", "description" },
+            propertyOrdering = new[] { "name", "category", "confidence", "description" }
+        }
+    };
+
+    private static readonly JsonSerializerOptions ReadOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     public GeminiVisionService(
         HttpClient httpClient,
         IOptions<GeminiOptions> options,
@@ -92,7 +120,9 @@ public class GeminiVisionService : IGeminiVisionService
 
         var base64Image = Convert.ToBase64String(request.ImageBytes);
 
-        // Формиране на JSON payload за generateContent
+        var structuredPrompt = prompt + Environment.NewLine + Environment.NewLine + StructuredOutputInstruction;
+
+        // Формиране на JSON payload за generateContent.
         var payload = new
         {
             contents = new[]
@@ -101,7 +131,7 @@ public class GeminiVisionService : IGeminiVisionService
                 {
                     parts = new object[]
                     {
-                        new { text = prompt },
+                        new { text = structuredPrompt },
                         new
                         {
                             inline_data = new
@@ -112,6 +142,11 @@ public class GeminiVisionService : IGeminiVisionService
                         }
                     }
                 }
+            },
+            generationConfig = new
+            {
+                responseMimeType = "application/json",
+                responseSchema = DetectedObjectsSchema
             }
         };
 
@@ -164,6 +199,7 @@ public class GeminiVisionService : IGeminiVisionService
             {
                 Success = true,
                 Description = extractedText,
+                DetectedObjects = ParseDetectedObjects(extractedText),
                 ModelUsed = model,
                 PromptUsed = prompt,
                 MimeType = mimeType,
@@ -219,6 +255,39 @@ public class GeminiVisionService : IGeminiVisionService
         }
 
         return string.Empty;
+    }
+
+    /// <summary>
+    /// Десериализира структурирания JSON масив от модела до списък от <see cref="DetectedObject"/>.
+    /// При невалиден JSON връща празен списък (суровият текст остава в Description).
+    /// </summary>
+    public static List<DetectedObject> ParseDetectedObjects(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return new List<DetectedObject>();
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            // Допуска и обвивка { "objects": [...] } за устойчивост.
+            if (root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("objects", out var inner))
+            {
+                root = inner;
+            }
+
+            if (root.ValueKind != JsonValueKind.Array)
+                return new List<DetectedObject>();
+
+            return root.Deserialize<List<DetectedObject>>(ReadOptions) ?? new List<DetectedObject>();
+        }
+        catch (JsonException ex)
+        {
+            Debug.WriteLine($"Неуспешно парсване на JSON масива с обекти: {ex.Message}");
+            return new List<DetectedObject>();
+        }
     }
 
     private static string ExtractApiError(string jsonResponse)

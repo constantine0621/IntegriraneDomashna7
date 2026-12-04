@@ -566,7 +566,9 @@
                 if (response.ok && data.success) {
                     statusBanner.className = 'status-banner success';
                     statusBanner.textContent = 'Анализът завърши успешно!';
-                    resultOutput.textContent = data.description;
+                    resultOutput.textContent = (data.detectedObjects && data.detectedObjects.length)
+                        ? JSON.stringify(data.detectedObjects, null, 2)
+                        : data.description;
                 } else {
                     statusBanner.className = 'status-banner error';
                     statusBanner.textContent = data.errorMessage || 'Възникна грешка при анализа на изображението.';

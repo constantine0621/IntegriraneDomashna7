@@ -25,6 +25,23 @@ public class ImageAnalysisResult
     public long ElapsedMilliseconds { get; set; }
     public int ImageSizeBytes { get; set; }
     public string MimeType { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Списък от разпознатите обекти, десериализиран от структурирания JSON масив,
+    /// върнат от Gemini (generationConfig.responseMimeType = "application/json").
+    /// </summary>
+    public List<DetectedObject> DetectedObjects { get; set; } = new();
+}
+
+/// <summary>
+/// Един разпознат обект от изображението (елемент от структурирания JSON масив).
+/// </summary>
+public class DetectedObject
+{
+    public string Name { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public double Confidence { get; set; }
+    public string Description { get; set; } = string.Empty;
 }
 
 /// <summary>
