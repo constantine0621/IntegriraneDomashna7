@@ -1,0 +1,5 @@
+GeminiVisionApp/bin/
+GeminiVisionApp/obj/
+GeminiVisionApp/**/appsettings.json
+GeminiVisionApp.Tests/bin/
+GeminiVisionApp.Tests/obj/
