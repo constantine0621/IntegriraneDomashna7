@@ -46,31 +46,48 @@ public class GeminiVisionService : IGeminiVisionService
 
         var stopwatch = Stopwatch.StartNew();
 
-        // Валидация на изображението
-        if (request.ImageBytes == null || request.ImageBytes.Length == 0)
+        // Основното изображение + допълнителните (напр. второ изображение за сравнение)
+        var inputs = new List<(byte[]? Bytes, string? MimeType)> { (request.ImageBytes, request.MimeType) };
+        inputs.AddRange((request.AdditionalImages ?? new List<ImageInput>())
+            .Select(i => ((byte[]?)i?.ImageBytes, i?.MimeType)));
+
+        var images = new List<(byte[] Bytes, string MimeType)>();
+        for (var index = 0; index < inputs.Count; index++)
         {
-            return new ImageAnalysisResult
+            var label = inputs.Count > 1 ? $" №{index + 1}" : string.Empty;
+            var (bytes, rawMime) = inputs[index];
+
+            // Валидация на изображението
+            if (bytes == null || bytes.Length == 0)
             {
-                Success = false,
-                ErrorMessage = "Липсват данни за изображението (празен файл)."
-            };
+                return new ImageAnalysisResult
+                {
+                    Success = false,
+                    ErrorMessage = $"Липсват данни за изображението{label} (празен файл)."
+                };
+            }
+
+            // Валидация на MIME типа
+            var itemMime = string.IsNullOrWhiteSpace(rawMime) ? "image/png" : rawMime.Trim();
+            if (!SupportedMimeTypes.Contains(itemMime))
+            {
+                return new ImageAnalysisResult
+                {
+                    Success = false,
+                    ErrorMessage = $"Неподдържан формат на изображението{label}: {itemMime}. Поддържани са PNG, JPEG, WEBP и GIF."
+                };
+            }
+
+            if (itemMime.Equals("image/jpg", StringComparison.OrdinalIgnoreCase))
+            {
+                itemMime = "image/jpeg";
+            }
+
+            images.Add((bytes, itemMime.ToLowerInvariant()));
         }
 
-        // Валидация на MIME типа
-        var mimeType = string.IsNullOrWhiteSpace(request.MimeType) ? "image/png" : request.MimeType.Trim();
-        if (!SupportedMimeTypes.Contains(mimeType))
-        {
-            return new ImageAnalysisResult
-            {
-                Success = false,
-                ErrorMessage = $"Неподдържан формат на изображението: {mimeType}. Поддържани са PNG, JPEG, WEBP и GIF."
-            };
-        }
-
-        if (mimeType.Equals("image/jpg", StringComparison.OrdinalIgnoreCase))
-        {
-            mimeType = "image/jpeg";
-        }
+        var mimeType = string.Join(", ", images.Select(i => i.MimeType));
+        var totalSizeBytes = images.Sum(i => i.Bytes.Length);
 
         // Валидация на API ключа
         if (string.IsNullOrWhiteSpace(_options.ApiKey))
@@ -90,28 +107,33 @@ public class GeminiVisionService : IGeminiVisionService
             ? "Опиши подробно какво се вижда на това изображение на български език."
             : request.Prompt.Trim();
 
-        var base64Image = Convert.ToBase64String(request.ImageBytes);
+        // Формиране на JSON payload за generateContent:
+        // текстовият промпт, последван от всяко изображение като отделна inline_data част.
+        // При повече от едно изображение всяко се предхожда от етикет, за да може
+        // моделът да ги различава в отговора („Изображение 1“, „Изображение 2“).
+        var parts = new List<object> { new { text = prompt } };
+        for (var index = 0; index < images.Count; index++)
+        {
+            if (images.Count > 1)
+            {
+                parts.Add(new { text = $"Изображение {index + 1}:" });
+            }
 
-        // Формиране на JSON payload за generateContent
+            parts.Add(new
+            {
+                inline_data = new
+                {
+                    mime_type = images[index].MimeType,
+                    data = Convert.ToBase64String(images[index].Bytes)
+                }
+            });
+        }
+
         var payload = new
         {
             contents = new[]
             {
-                new
-                {
-                    parts = new object[]
-                    {
-                        new { text = prompt },
-                        new
-                        {
-                            inline_data = new
-                            {
-                                mime_type = mimeType,
-                                data = base64Image
-                            }
-                        }
-                    }
-                }
+                new { parts }
             }
         };
 
@@ -139,7 +161,8 @@ public class GeminiVisionService : IGeminiVisionService
                     ModelUsed = model,
                     PromptUsed = prompt,
                     MimeType = mimeType,
-                    ImageSizeBytes = request.ImageBytes.Length,
+                    ImageSizeBytes = totalSizeBytes,
+                    ImageCount = images.Count,
                     ElapsedMilliseconds = stopwatch.ElapsedMilliseconds,
                     ErrorMessage = $"Грешка от Gemini API ({(int)response.StatusCode}): {ExtractApiError(responseBody)}"
                 };
@@ -154,7 +177,8 @@ public class GeminiVisionService : IGeminiVisionService
                     ModelUsed = model,
                     PromptUsed = prompt,
                     MimeType = mimeType,
-                    ImageSizeBytes = request.ImageBytes.Length,
+                    ImageSizeBytes = totalSizeBytes,
+                    ImageCount = images.Count,
                     ElapsedMilliseconds = stopwatch.ElapsedMilliseconds,
                     ErrorMessage = "Моделът не върна текстово описание в отговора."
                 };
@@ -167,7 +191,8 @@ public class GeminiVisionService : IGeminiVisionService
                 ModelUsed = model,
                 PromptUsed = prompt,
                 MimeType = mimeType,
-                ImageSizeBytes = request.ImageBytes.Length,
+                ImageSizeBytes = totalSizeBytes,
+                ImageCount = images.Count,
                 ElapsedMilliseconds = stopwatch.ElapsedMilliseconds
             };
         }
@@ -181,7 +206,8 @@ public class GeminiVisionService : IGeminiVisionService
                 ModelUsed = model,
                 PromptUsed = prompt,
                 MimeType = mimeType,
-                ImageSizeBytes = request.ImageBytes.Length,
+                ImageSizeBytes = totalSizeBytes,
+                ImageCount = images.Count,
                 ElapsedMilliseconds = stopwatch.ElapsedMilliseconds,
                 ErrorMessage = $"Грешка при свързване с Gemini API: {ex.Message}"
             };

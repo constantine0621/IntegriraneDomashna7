@@ -10,6 +10,22 @@ public class ImageAnalysisRequest
     public byte[] ImageBytes { get; set; } = Array.Empty<byte>();
     public string MimeType { get; set; } = "image/png";
     public string FileName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Допълнителни изображения, изпращани в същата заявка след основното
+    /// (напр. второ изображение за сравнение).
+    /// </summary>
+    public List<ImageInput> AdditionalImages { get; set; } = new();
+}
+
+/// <summary>
+/// Едно допълнително изображение в мулти-изображение заявка.
+/// </summary>
+public class ImageInput
+{
+    public byte[] ImageBytes { get; set; } = Array.Empty<byte>();
+    public string MimeType { get; set; } = "image/png";
+    public string FileName { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -25,6 +41,9 @@ public class ImageAnalysisResult
     public long ElapsedMilliseconds { get; set; }
     public int ImageSizeBytes { get; set; }
     public string MimeType { get; set; } = string.Empty;
+
+    /// <summary>Брой изображения, изпратени към модела в заявката.</summary>
+    public int ImageCount { get; set; }
 }
 
 /// <summary>

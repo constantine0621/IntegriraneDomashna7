@@ -305,6 +305,65 @@
             color: #93c5fd;
         }
 
+        .mode-toggle {
+            display: flex;
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 10px;
+            padding: 0.25rem;
+            gap: 0.25rem;
+        }
+
+        .mode-toggle button {
+            flex: 1;
+            background: transparent;
+            color: var(--text-muted);
+            border: none;
+            border-radius: 8px;
+            padding: 0.55rem 0.75rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .mode-toggle button.active {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .compare-only {
+            display: none;
+        }
+
+        body.compare-mode .compare-only {
+            display: block;
+        }
+
+        body.compare-mode .single-only {
+            display: none;
+        }
+
+        .preview-pair {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+        }
+
+        body.compare-mode .preview-pair {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .preview-pair .preview-box {
+            margin-top: 0;
+        }
+
+        .preview-caption {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            margin-bottom: 0.35rem;
+        }
+
         footer {
             margin-top: 2rem;
             text-align: center;
@@ -333,29 +392,62 @@
                 <h2>1. Качване на снимка и настройка на заявката</h2>
                 <form id="visionForm">
                     <div class="form-group">
-                        <label for="imageInput">Изберете изображение (PNG, JPEG, WEBP) или генерирайте тестова фигура:</label>
+                        <label>Режим на анализа:</label>
+                        <div class="mode-toggle" role="tablist">
+                            <button type="button" class="active" id="modeSingle" role="tab" aria-selected="true">Едно изображение</button>
+                            <button type="button" id="modeCompare" role="tab" aria-selected="false">Сравнение на две изображения</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="imageInput">
+                            <span class="single-only">Изберете изображение (PNG, JPEG, WEBP) или генерирайте тестова фигура:</span>
+                            <span class="compare-only">Изображение 1:</span>
+                        </label>
                         <div class="upload-zone" id="dropZone">
                             <div>Плъзнете файл тук или изберете от компютъра</div>
                             <input type="file" id="imageInput" name="image" accept="image/png,image/jpeg,image/webp,image/gif" />
                         </div>
-                        <div class="sample-buttons">
+                        <div class="sample-buttons single-only">
                             <button type="button" class="btn-sample" id="btnSampleArchitecture">Генерирай примерна схема: ИИ Архитектура</button>
                             <button type="button" class="btn-sample" id="btnSampleShapes">Генерирай примерна снимка: Геометрични обекти</button>
                         </div>
                     </div>
 
+                    <div class="form-group compare-only">
+                        <label for="imageInput2">Изображение 2:</label>
+                        <div class="upload-zone" id="dropZone2">
+                            <div>Плъзнете файл тук или изберете от компютъра</div>
+                            <input type="file" id="imageInput2" name="image2" accept="image/png,image/jpeg,image/webp,image/gif" />
+                        </div>
+                    </div>
+
                     <div class="form-group">
-                        <label>Преглед на избраното изображение:</label>
-                        <div class="preview-box">
-                            <span class="preview-placeholder" id="previewPlaceholder">Все още не е избрано изображение</span>
-                            <img id="imagePreview" alt="Преглед на качената снимка" />
+                        <label>Преглед на избраните изображения:</label>
+                        <div class="preview-pair">
+                            <div>
+                                <div class="preview-caption compare-only">Изображение 1</div>
+                                <div class="preview-box">
+                                    <span class="preview-placeholder" id="previewPlaceholder">Все още не е избрано изображение</span>
+                                    <img id="imagePreview" alt="Преглед на качената снимка" />
+                                </div>
+                            </div>
+                            <div class="compare-only">
+                                <div class="preview-caption">Изображение 2</div>
+                                <div class="preview-box">
+                                    <span class="preview-placeholder" id="previewPlaceholder2">Все още не е избрано изображение</span>
+                                    <img id="imagePreview2" alt="Преглед на второто изображение" />
+                                </div>
+                            </div>
                         </div>
                     </div>
 
                     <div class="form-group">
                         <label for="modelSelect">Модел на Google Gemini:</label>
                         <select id="modelSelect" name="model">
-                            <option value="gemini-2.5-flash" selected>gemini-2.5-flash (Бърз мултимодален модел)</option>
+                            <option value="gemini-3.5-flash" selected>gemini-3.5-flash (Детайлен мултимодален модел)</option>
+                            <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Най-бърз модел)</option>
+                            <option value="gemini-2.5-flash">gemini-2.5-flash (Бърз мултимодален модел)</option>
                             <option value="gemini-2.5-pro">gemini-2.5-pro (Висока прецизност и логика)</option>
                         </select>
                     </div>
@@ -366,7 +458,8 @@
                     </div>
 
                     <button type="submit" class="btn-submit" id="analyzeBtn">
-                        <span>Анализирай изображението с Gemini AI</span>
+                        <span class="single-only">Анализирай изображението с Gemini AI</span>
+                        <span class="compare-only">Сравни изображенията с Gemini AI</span>
                     </button>
                 </form>
             </div>
@@ -380,6 +473,7 @@
                 <div class="meta-bar" id="metaBar">
                     <div class="meta-pill">Модел: <strong id="metaModel">—</strong></div>
                     <div class="meta-pill">Време за отговор: <strong id="metaTime">—</strong></div>
+                    <div class="meta-pill">Изображения: <strong id="metaCount">—</strong></div>
                     <div class="meta-pill">Размер на файла: <strong id="metaSize">—</strong></div>
                     <div class="meta-pill">Формат: <strong id="metaMime">—</strong></div>
                 </div>
@@ -405,9 +499,51 @@
         const metaTime = document.getElementById('metaTime');
         const metaSize = document.getElementById('metaSize');
         const metaMime = document.getElementById('metaMime');
+        const metaCount = document.getElementById('metaCount');
+        const imageInput2 = document.getElementById('imageInput2');
+        const imagePreview2 = document.getElementById('imagePreview2');
+        const previewPlaceholder2 = document.getElementById('previewPlaceholder2');
+        const promptInput = document.getElementById('promptInput');
+        const modeSingleBtn = document.getElementById('modeSingle');
+        const modeCompareBtn = document.getElementById('modeCompare');
+
+        const DEFAULT_PROMPTS = {
+            single: promptInput.value,
+            compare: 'Сравни двете изображения на български език. Опиши накратко какво има на всяко от тях, след това изброй основните прилики и основните разлики (тип превозно средство, марка, цвят, стил, обстановка, осветление, композиция) и завърши с кратко обобщение.'
+        };
 
         let currentBlob = null;
         let currentFileName = '';
+        let compareMode = false;
+
+        function setMode(compare) {
+            compareMode = compare;
+            document.body.classList.toggle('compare-mode', compare);
+            modeSingleBtn.classList.toggle('active', !compare);
+            modeCompareBtn.classList.toggle('active', compare);
+            modeSingleBtn.setAttribute('aria-selected', String(!compare));
+            modeCompareBtn.setAttribute('aria-selected', String(compare));
+            // Сменяме промпта само ако потребителят не го е редактирал.
+            const from = compare ? 'single' : 'compare';
+            if (promptInput.value.trim() === DEFAULT_PROMPTS[from] || promptInput.value.trim() === '') {
+                promptInput.value = DEFAULT_PROMPTS[compare ? 'compare' : 'single'];
+            }
+        }
+
+        modeSingleBtn.addEventListener('click', () => setMode(false));
+        modeCompareBtn.addEventListener('click', () => setMode(true));
+
+        imageInput2.addEventListener('change', () => {
+            const file = imageInput2.files && imageInput2.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview2.src = e.target.result;
+                imagePreview2.style.display = 'block';
+                previewPlaceholder2.style.display = 'none';
+            };
+            reader.readAsDataURL(file);
+        });
 
         function showPreview(fileOrBlob, fileName) {
             currentBlob = fileOrBlob;
@@ -540,18 +676,30 @@
                 return;
             }
 
+            const secondFile = imageInput2.files && imageInput2.files[0];
+            if (compareMode && !secondFile) {
+                statusBanner.className = 'status-banner error';
+                statusBanner.textContent = 'Моля, изберете второ изображение за сравнение!';
+                return;
+            }
+
             const formData = new FormData();
-            formData.append('image', fileToSend, currentFileName || 'upload.png');
-            formData.append('prompt', document.getElementById('promptInput').value);
+            if (compareMode) {
+                formData.append('image1', fileToSend, currentFileName || 'upload1.png');
+                formData.append('image2', secondFile, secondFile.name);
+            } else {
+                formData.append('image', fileToSend, currentFileName || 'upload.png');
+            }
+            formData.append('prompt', promptInput.value);
             formData.append('model', document.getElementById('modelSelect').value);
 
             analyzeBtn.disabled = true;
             statusBanner.className = 'status-banner loading';
             statusBanner.textContent = 'Изпращане на мултимодална заявка към Google Gemini API... Моля, изчакайте.';
-            resultOutput.textContent = 'Анализиране на изображението...';
+            resultOutput.textContent = compareMode ? 'Сравняване на изображенията...' : 'Анализиране на изображението...';
 
             try {
-                const response = await fetch('/api/vision/analyze', {
+                const response = await fetch(compareMode ? '/api/vision/compare' : '/api/vision/analyze', {
                     method: 'POST',
                     body: formData
                 });
@@ -562,10 +710,11 @@
                 metaTime.textContent = data.elapsedMilliseconds ? `${data.elapsedMilliseconds} ms` : '—';
                 metaSize.textContent = data.imageSizeBytes ? `${(data.imageSizeBytes / 1024).toFixed(1)} KB` : '—';
                 metaMime.textContent = data.mimeType || '—';
+                metaCount.textContent = data.imageCount || '—';
 
                 if (response.ok && data.success) {
                     statusBanner.className = 'status-banner success';
-                    statusBanner.textContent = 'Анализът завърши успешно!';
+                    statusBanner.textContent = compareMode ? 'Сравнението завърши успешно!' : 'Анализът завърши успешно!';
                     resultOutput.textContent = data.description;
                 } else {
                     statusBanner.className = 'status-banner error';
